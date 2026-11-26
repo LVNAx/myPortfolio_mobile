@@ -25,6 +25,8 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'MyPortfolio',
+        // Pita DEBUG menutupi ikon di pojok kanan atas AppBar (misalnya hapus).
+        debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(
             seedColor: Colors.indigo,
