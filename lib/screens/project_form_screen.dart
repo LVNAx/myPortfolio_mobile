@@ -1,11 +1,9 @@
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 import 'package:myportofolio_mobile/models/project_category.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
-import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/utils/validators.dart';
-import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:myportofolio_mobile/widgets/authenticated_request.dart';
 import 'package:myportofolio_mobile/widgets/date_picker_field.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
@@ -68,66 +66,23 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Objek yang dibutuhkan setelah await diambil sekarang, selagi context
-    // masih valid.
-    final auth = context.read<AuthState>();
+    final apiClient = context.read<ApiClient>();
+    final project = _buildProject();
 
-    if (!await ensureLoggedIn(context)) return;
-    if (!mounted) return;
-    final token = auth.token;
-    if (token == null) return;
-
-    final created = await _createProject(token);
+    // Status mengirim berakhir sebelum dialog sukses muncul, sehingga spinner
+    // tidak ikut berputar di belakang dialog.
+    final created = await runAuthenticated(
+      context,
+      (token) => apiClient.createProject(project, token: token),
+      onBusyChanged: (busy) {
+        if (mounted) setState(() => _isSubmitting = busy);
+      },
+    );
     if (created == null || !mounted) return;
 
     await _showCreatedDialog(created);
     if (!mounted) return;
     _resetForm();
-  }
-
-  // Mengirim proyek dan mengembalikan hasilnya, atau null bila gagal (galat
-  // sudah ditampilkan). Status mengirim berakhir sebelum dialog sukses muncul,
-  // sehingga spinner tidak ikut berputar di belakang dialog.
-  Future<Project?> _createProject(String token) async {
-    final apiClient = context.read<ApiClient>();
-    final auth = context.read<AuthState>();
-    final messenger = ScaffoldMessenger.of(context);
-
-    setState(() {
-      _isSubmitting = true;
-    });
-
-    try {
-      return await apiClient.createProject(_buildProject(), token: token);
-    } on ApiException catch (e) {
-      if (e.statusCode == 401) {
-        // Token ditolak server: sesi lokal diakhiri lalu pengguna diminta
-        // login ulang. Tekan Save lagi setelah berhasil masuk.
-        await auth.logout();
-        _showMessage(messenger, 'Session expired. Please log in again.');
-        if (mounted) await ensureLoggedIn(context);
-      } else {
-        _showMessage(messenger, 'Failed (${e.statusCode}): ${e.userMessage}');
-      }
-    } on http.ClientException {
-      _showMessage(
-        messenger,
-        'Cannot reach the server. Check your connection.',
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSubmitting = false;
-        });
-      }
-    }
-    return null;
-  }
-
-  void _showMessage(ScaffoldMessengerState messenger, String message) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   // Ringkasan memakai data dari respons server (201 Created), bukan isian
