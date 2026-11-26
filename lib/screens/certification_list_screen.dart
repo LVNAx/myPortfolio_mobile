@@ -48,6 +48,19 @@ class _CertificationListScreenState extends State<CertificationListScreen> {
     );
   }
 
+  // Detail menutup dengan hasil true setelah sertifikasi dihapus; daftar lalu
+  // memuat ulang agar entri itu hilang.
+  Future<void> _openDetail(Certification certification) async {
+    final deleted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            CertificationDetailScreen(certification: certification),
+      ),
+    );
+    if (deleted ?? false) await _reload();
+  }
+
   Widget _buildItem(BuildContext context, Certification certification) {
     return Card(
       child: ListTile(
@@ -62,15 +75,7 @@ class _CertificationListScreenState extends State<CertificationListScreen> {
         ),
         isThreeLine: true,
         trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) =>
-                  CertificationDetailScreen(certification: certification),
-            ),
-          );
-        },
+        onTap: () => _openDetail(certification),
       ),
     );
   }

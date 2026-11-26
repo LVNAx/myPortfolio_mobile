@@ -88,4 +88,41 @@ void main() {
     expect(find.text('https://coursera.org/verify/abc'), findsOneWidget);
     expect(find.text('2 (owner, visitor)'), findsOneWidget);
   });
+
+  testWidgets(
+    'hapus: login dulu, DELETE dengan token, lalu daftar dimuat ulang',
+    (WidgetTester tester) async {
+      final log = <http.Request>[];
+      final items = [Map<String, dynamic>.of(sampleCertificationJson)];
+      final api = fakeApiClient(
+        handler: (request) async {
+          log.add(request);
+          if (request.url.path == '/api/v1/auth/token/') {
+            return jsonResponse({'token': 'tok-1'}, 200);
+          }
+          if (request.method == 'DELETE') {
+            items.clear();
+            return http.Response('', 204);
+          }
+          return jsonResponse(List.of(items), 200);
+        },
+      );
+      await pumpApp(tester, apiClient: api);
+      await openListFromCard(tester);
+      await tester.tap(find.text('Meta Backend Developer'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      // Menghapus butuh login, jadi layar login muncul sebelum DELETE dikirim.
+      await submitLogin(tester);
+
+      final delete = log.singleWhere((r) => r.method == 'DELETE');
+      expect(delete.headers['Authorization'], 'Token tok-1');
+      expect(delete.url.path, endsWith('${sampleCertificationJson['id']}/'));
+      expect(find.text('No certifications found.'), findsOneWidget);
+    },
+  );
 }
