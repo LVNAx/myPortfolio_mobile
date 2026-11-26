@@ -46,3 +46,6 @@ app.*.map.json
 
 # Generated json_serializable files
 *.g.dart
+
+# Output build Gradle (AGP 9 menaruhnya di android/build)
+/android/build/
