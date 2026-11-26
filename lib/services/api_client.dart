@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/certification.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 
 /// Exception thrown when an API request returns a non-2xx status code.
@@ -72,36 +73,46 @@ class ApiClient {
     return '$baseUrl$pathOrUrl';
   }
 
-  Future<List<Project>> getProjects() async {
-    final response = await _client.get(
-      _uri('/api/v1/projects/'),
-      headers: const {'Accept': 'application/json'},
-    );
-    _ensureSuccess(response);
+  // ---- Proyek ----
 
-    final decoded = _decodeJson(response) as List<dynamic>;
-    return decoded
-        .map((item) => Project.fromJson(item as Map<String, dynamic>))
-        .toList();
+  Future<List<Project>> getProjects() =>
+      _getList('/api/v1/projects/', Project.fromJson);
+
+  Future<Project> createProject(Project project, {required String token}) {
+    return _post(
+      '/api/v1/projects/',
+      project.toJson(),
+      token: token,
+      fromJson: Project.fromJson,
+    );
   }
 
-  Future<Project> createProject(
-    Project project, {
+  // ---- Sertifikasi ----
+
+  Future<List<Certification>> getCertifications() =>
+      _getList('/api/v1/certifications/', Certification.fromJson);
+
+  Future<Certification> createCertification(
+    Certification certification, {
     required String token,
-  }) async {
-    final response = await _client.post(
-      _uri('/api/v1/projects/'),
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json; charset=UTF-8',
-        'Authorization': 'Token $token',
-      },
-      body: jsonEncode(project.toJson()),
+  }) {
+    return _post(
+      '/api/v1/certifications/',
+      certification.toJson(),
+      token: token,
+      fromJson: Certification.fromJson,
+    );
+  }
+
+  Future<void> deleteCertification(String id, {required String token}) async {
+    final response = await _client.delete(
+      _uri('/api/v1/certifications/$id/'),
+      headers: {'Authorization': 'Token $token'},
     );
     _ensureSuccess(response);
-
-    return Project.fromJson(_decodeJson(response) as Map<String, dynamic>);
   }
+
+  // ---- Autentikasi ----
 
   Future<String> obtainToken(String username, String password) async {
     final response = await _client.post(
@@ -124,6 +135,46 @@ class ApiClient {
       headers: {'Authorization': 'Token $token'},
     );
     _ensureSuccess(response);
+  }
+
+  // ---- Pembantu umum ----
+
+  /// `GET` publik yang mengembalikan array JSON, diurai per elemen.
+  Future<List<T>> _getList<T>(
+    String path,
+    T Function(Map<String, dynamic> json) fromJson,
+  ) async {
+    final response = await _client.get(
+      _uri(path),
+      headers: const {'Accept': 'application/json'},
+    );
+    _ensureSuccess(response);
+
+    final decoded = _decodeJson(response) as List<dynamic>;
+    return decoded
+        .map((item) => fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// `POST` terautentikasi dengan body JSON; mengembalikan objek yang dibuat.
+  Future<T> _post<T>(
+    String path,
+    Map<String, dynamic> body, {
+    required String token,
+    required T Function(Map<String, dynamic> json) fromJson,
+  }) async {
+    final response = await _client.post(
+      _uri(path),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json; charset=UTF-8',
+        'Authorization': 'Token $token',
+      },
+      body: jsonEncode(body),
+    );
+    _ensureSuccess(response);
+
+    return fromJson(_decodeJson(response) as Map<String, dynamic>);
   }
 
   // DRF mengirim application/json tanpa charset, sehingga response.body akan

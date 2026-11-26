@@ -104,6 +104,21 @@ const Map<String, dynamic> sampleProjectJson = {
   'starred_by_names': ['a', 'b', 'c'],
 };
 
+/// Contoh respons nyata dari CertificationSerializer pada backend Django.
+/// `starred_by_names` berupa string (nama dipisah koma), bukan list.
+const Map<String, dynamic> sampleCertificationJson = {
+  'id': '3b1f7a52-0000-4000-8000-000000000001',
+  'title': 'Meta Backend Developer',
+  'issuer': 'Coursera',
+  'category': 'swe',
+  'category_display': 'Software Engineering',
+  'issued_at': '2026-10-05',
+  'credential_url': 'https://coursera.org/verify/abc',
+  'star_count': 2,
+  'is_starred': false,
+  'starred_by_names': 'owner, visitor',
+};
+
 /// Respons JSON dengan content-type tanpa charset, seperti yang dikirim DRF.
 http.Response jsonResponse(Object body, int status) {
   return http.Response.bytes(
