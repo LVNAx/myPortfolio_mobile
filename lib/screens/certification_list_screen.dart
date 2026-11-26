@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/certification.dart';
 import 'package:myportofolio_mobile/screens/certification_detail_screen.dart';
-import 'package:myportofolio_mobile/screens/certification_form.dart';
+import 'package:myportofolio_mobile/screens/certification_form_screen.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/widgets/async_list_body.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
@@ -44,7 +44,7 @@ class _CertificationListScreenState extends State<CertificationListScreen> {
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const CertificationFormPage()),
+      MaterialPageRoute(builder: (context) => const CertificationFormScreen()),
     );
   }
 

@@ -6,22 +6,23 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:myportofolio_mobile/main.dart';
-import 'package:myportofolio_mobile/models/certification_store.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
-import 'package:myportofolio_mobile/widgets/certification_scope.dart';
 
-// Membuka formulir sertifikasi lewat kartu aksi di halaman utama.
-Future<void> openFromCard(WidgetTester tester) async {
-  await pumpApp(tester);
+// Membuka formulir sertifikasi lewat kartu aksi di halaman utama. Menambah
+// sertifikasi butuh login, jadi layar login muncul lebih dulu dan diisi di sini.
+Future<void> openFromCard(WidgetTester tester, {ApiClient? api}) async {
+  await pumpApp(tester, apiClient: api ?? backendApiClient());
   // Kartu ada di baris kedua grid; ensureVisible meniru pengguna men-scroll.
   await tester.ensureVisible(find.text('Tambah Sertifikasi'));
   await tester.tap(find.text('Tambah Sertifikasi'));
   await tester.pumpAndSettle();
+  await submitLogin(tester);
+  await waitForSnackBar(tester);
 }
 
-// Membuka formulir sertifikasi lewat opsi di Drawer.
-Future<void> openFromDrawer(WidgetTester tester) async {
-  await pumpApp(tester);
+// Membuka formulir sertifikasi lewat opsi di Drawer (juga lewat layar login).
+Future<void> openFromDrawer(WidgetTester tester, {ApiClient? api}) async {
+  await pumpApp(tester, apiClient: api ?? backendApiClient());
   await tester.tap(find.byIcon(Icons.menu));
   await tester.pumpAndSettle();
   await tester.tap(
@@ -31,12 +32,25 @@ Future<void> openFromDrawer(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
+  await submitLogin(tester);
+}
+
+// SnackBar dari kartu tampil 4 detik di dasar layar dan dapat menutupi tombol
+// Save. Pengguna sungguhan butuh lebih lama untuk mengisi form, jadi di sini
+// kita menunggu SnackBar hilang.
+Future<void> waitForSnackBar(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
 }
 
 // Finder kolom berdasarkan label-nya.
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 
 Future<void> tapSave(WidgetTester tester) async {
+  // Pengguna menutup papan ketik dulu; selama kolom teks masih fokus, Flutter
+  // menggulirnya kembali ke tampilan sehingga tombol Save bisa terdorong keluar.
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
   // ensureVisible meniru pengguna men-scroll sampai tombol terlihat.
   await tester.ensureVisible(find.text('Save'));
   await tester.tap(find.text('Save'));
@@ -70,11 +84,6 @@ Future<void> fillValidForm(WidgetTester tester) async {
   );
 }
 
-/// Store yang dipakai aplikasi pada [tester], untuk menyiapkan atau memeriksa data.
-CertificationStore storeOf(WidgetTester tester) {
-  return CertificationScope.read(tester.element(find.byType(MaterialApp)));
-}
-
 /// Membuka halaman daftar sertifikasi lewat kartu aksi di halaman utama.
 Future<void> openListFromCard(WidgetTester tester) async {
   await tester.ensureVisible(find.text('Lihat Sertifikasi'));
@@ -102,6 +111,14 @@ const Map<String, dynamic> sampleProjectJson = {
   'star_count': 3,
   'is_starred': false,
   'starred_by_names': ['a', 'b', 'c'],
+};
+
+/// Label kategori sertifikasi seperti yang dikirim server (category_display).
+const Map<String, String> certificationLabels = {
+  'swe': 'Software Engineering',
+  'sde': 'Software Development',
+  'dsai': 'Data Science and AI',
+  'cybersec': 'Cyber Security',
 };
 
 /// Contoh respons nyata dari CertificationSerializer pada backend Django.
@@ -167,11 +184,23 @@ ApiClient backendApiClient({
   int createStatus = 201,
   Map<String, dynamic>? createBody,
   Map<String, dynamic>? createError,
+  int certificationStatus = 201,
+  Map<String, dynamic>? certificationError,
+  int deleteStatus = 204,
   String token = 'tok-1',
 }) {
   return fakeApiClient(
     handler: (request) async {
       log?.add(request);
+      if (request.method == 'DELETE' &&
+          request.url.path.startsWith('/api/v1/certifications/')) {
+        return deleteStatus == 204
+            ? http.Response('', 204)
+            : jsonResponse(
+                certificationError ?? {'detail': 'galat'},
+                deleteStatus,
+              );
+      }
       switch ('${request.method} ${request.url.path}') {
         case 'POST /api/v1/auth/token/':
           return loginStatus == 200
@@ -195,6 +224,20 @@ ApiClient backendApiClient({
             createBody ?? {...sampleProjectJson, ...sent, 'id': 'id-baru'},
             201,
           );
+        case 'POST /api/v1/certifications/':
+          if (certificationStatus != 201) {
+            return jsonResponse(
+              certificationError ?? {'detail': 'galat'},
+              certificationStatus,
+            );
+          }
+          final sent = jsonDecode(request.body) as Map<String, dynamic>;
+          return jsonResponse({
+            ...sampleCertificationJson,
+            ...sent,
+            'id': 'cert-baru',
+            'category_display': certificationLabels[sent['category']],
+          }, 201);
         case 'GET /api/v1/projects/':
           return jsonResponse([sampleProjectJson], 200);
         case 'GET /api/v1/certifications/':
@@ -281,4 +324,9 @@ Future<void> openProjectFormWith(WidgetTester tester, ApiClient api) async {
   // kita menunggu SnackBar hilang.
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
+}
+
+/// Request `POST` ke [path] yang tercatat di [log].
+List<http.Request> postsTo(List<http.Request> log, String path) {
+  return log.where((r) => r.method == 'POST' && r.url.path == path).toList();
 }

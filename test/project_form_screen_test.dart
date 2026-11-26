@@ -9,10 +9,6 @@ import 'package:myportofolio_mobile/models/project_category.dart';
 
 import 'test_helpers.dart';
 
-List<http.Request> postsTo(List<http.Request> log, String path) {
-  return log.where((r) => r.method == 'POST' && r.url.path == path).toList();
-}
-
 void main() {
   group('Tampilan formulir', () {
     testWidgets('berisi kolom sesuai skema backend', (

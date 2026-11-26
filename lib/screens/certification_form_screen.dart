@@ -1,23 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/certification.dart';
+import 'package:myportofolio_mobile/screens/certification_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/utils/date_format.dart';
 import 'package:myportofolio_mobile/utils/validators.dart';
-import 'package:myportofolio_mobile/widgets/certification_scope.dart';
+import 'package:myportofolio_mobile/widgets/authenticated_request.dart';
 import 'package:myportofolio_mobile/widgets/certification_summary_dialog.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
-/// Formulir tambah sertifikasi; kolomnya mengikuti model `Certification` pada
-/// website Django. Data yang valid disimpan ke [CertificationStore].
+/// Formulir tambah sertifikasi yang dikirim ke backend Django lewat `POST`.
 ///
-/// Berupa StatefulWidget karena menyimpan isian, kategori, dan tanggal terpilih.
-class CertificationFormPage extends StatefulWidget {
-  const CertificationFormPage({super.key});
+/// Kolomnya mengikuti `CertificationSerializer`. Mengirim data membutuhkan
+/// login, sehingga [runAuthenticated] meminta login lebih dulu bila perlu.
+///
+/// Berupa StatefulWidget karena menyimpan isian, kategori, tanggal terpilih,
+/// dan status mengirim.
+class CertificationFormScreen extends StatefulWidget {
+  const CertificationFormScreen({super.key});
 
   @override
-  State<CertificationFormPage> createState() => _CertificationFormPageState();
+  State<CertificationFormScreen> createState() =>
+      _CertificationFormScreenState();
 }
 
-class _CertificationFormPageState extends State<CertificationFormPage> {
+class _CertificationFormScreenState extends State<CertificationFormScreen> {
   static const _defaultCategory = CertificationCategory.swe;
 
   final _formKey = GlobalKey<FormState>();
@@ -28,6 +35,7 @@ class _CertificationFormPageState extends State<CertificationFormPage> {
 
   CertificationCategory _category = _defaultCategory;
   DateTime? _issuedAt;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -54,41 +62,52 @@ class _CertificationFormPageState extends State<CertificationFormPage> {
     });
   }
 
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-
+  Certification _buildCertification() {
     final url = _urlController.text.trim();
-    final certification = Certification(
+    return Certification(
       title: _titleController.text.trim(),
       issuer: _issuerController.text.trim(),
       category: _category,
       issuedAt: _issuedAt!,
       credentialUrl: url.isEmpty ? null : url,
     );
-    final store = CertificationScope.read(context);
-    store.add(certification);
+  }
 
-    await showDialog<void>(
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final apiClient = context.read<ApiClient>();
+    final certification = _buildCertification();
+
+    // Status mengirim berakhir sebelum dialog sukses muncul, sehingga spinner
+    // tidak ikut berputar di belakang dialog.
+    final created = await runAuthenticated(
+      context,
+      (token) => apiClient.createCertification(certification, token: token),
+      onBusyChanged: (busy) {
+        if (mounted) setState(() => _isSubmitting = busy);
+      },
+    );
+    if (created == null || !mounted) return;
+
+    final viewList = await showDialog<bool>(
       context: context,
-      builder: (_) => CertificationSummaryDialog(certification: certification),
+      builder: (_) => CertificationSummaryDialog(certification: created),
     );
     if (!mounted) return;
 
-    _resetForm();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('Sertifikasi disimpan.'),
-          // Tanpa persist: false, SnackBar ber-action tidak hilang sendiri
-          // dan akan menutupi tombol di bawah layar.
-          persist: false,
-          action: SnackBarAction(
-            label: 'Batalkan',
-            onPressed: () => store.remove(certification),
-          ),
+    if (viewList ?? false) {
+      // Daftar baru memuat ulang dari server sehingga entri yang baru dibuat
+      // langsung muncul; formulir diganti, bukan ditumpuk.
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const CertificationListScreen(),
         ),
       );
+    } else {
+      _resetForm();
+    }
   }
 
   // reset() hanya mengosongkan kolom teks; kategori dan tanggal disimpan di
@@ -178,17 +197,24 @@ class _CertificationFormPageState extends State<CertificationFormPage> {
       children: [
         Expanded(
           child: OutlinedButton(
-            onPressed: _resetForm,
+            onPressed: _isSubmitting ? null : _resetForm,
             child: const Text('Reset'),
           ),
         ),
         Expanded(
           child: ElevatedButton(
-            style: ButtonStyle(
-              backgroundColor: WidgetStateProperty.all(colorScheme.primary),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colorScheme.primary,
+              foregroundColor: Colors.white,
             ),
-            onPressed: _save,
-            child: const Text('Save', style: TextStyle(color: Colors.white)),
+            onPressed: _isSubmitting ? null : _save,
+            child: _isSubmitting
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Save'),
           ),
         ),
       ],
