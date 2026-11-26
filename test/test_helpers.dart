@@ -132,6 +132,7 @@ http.Response jsonResponse(Object body, int status) {
 /// [projects]; permintaan lain ditangani [handler] atau dijawab 404.
 ApiClient fakeApiClient({
   List<Map<String, dynamic>> projects = const [],
+  List<Map<String, dynamic>> certifications = const [],
   MockClientHandler? handler,
 }) {
   return ApiClient(
@@ -140,6 +141,10 @@ ApiClient fakeApiClient({
       if (handler != null) return handler(request);
       if (request.method == 'GET' && request.url.path == '/api/v1/projects/') {
         return jsonResponse(projects, 200);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/api/v1/certifications/') {
+        return jsonResponse(certifications, 200);
       }
       return jsonResponse({'detail': 'Not found.'}, 404);
     }),
@@ -192,6 +197,8 @@ ApiClient backendApiClient({
           );
         case 'GET /api/v1/projects/':
           return jsonResponse([sampleProjectJson], 200);
+        case 'GET /api/v1/certifications/':
+          return jsonResponse([sampleCertificationJson], 200);
       }
       return jsonResponse({'detail': 'Not found.'}, 404);
     },
