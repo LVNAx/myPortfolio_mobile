@@ -268,7 +268,7 @@ Memilih jenis input atau papan ketik saja belum cukup karena itu cuma mengubah *
 | Jumat, 27 November | - |
 | Sabtu, 28 November | - |
 | Minggu, 29 November | - |
-| Senin, 30 November | Menambahkan AI Disclosure dan menambahkan very_good)analysis |
+| Senin, 30 November | Menambahkan AI Disclosure |
 
 ## AI Disclosure
 - **[Chat 1-Model: Claude Sonnet-5 High](https://claude.ai/share/1b3935b9-f6de-4605-8256-04eaab295759)** Digunakan untuk memahami dengan betul materi minggu ini, yaitu navigasi antar halaman, networking, serialisasi JSON, dan integrasi Flutter dengan Django, serta untuk memahami pertanyaan reflektif
