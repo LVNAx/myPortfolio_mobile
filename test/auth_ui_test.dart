@@ -31,10 +31,6 @@ Future<void> loginViaDrawer(
   }
 }
 
-List<http.Request> postsTo(List<http.Request> log, String path) {
-  return log.where((r) => r.method == 'POST' && r.url.path == path).toList();
-}
-
 void main() {
   group('Kartu Tambah Proyek', () {
     testWidgets(

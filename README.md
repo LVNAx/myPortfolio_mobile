@@ -2,6 +2,7 @@
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white)
 ![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
+[![CI](https://github.com/LVNAx/myPortfolio_mobile/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/LVNAx/myPortfolio_mobile/actions/workflows/main.yaml)
 
 `Nama: Nugraha Kautsarrizqi Caksana`
 `Kelas: PBP-B`
@@ -27,10 +28,22 @@ Aplikasi mobile portofolio pribadi yang dibangun menggunakan **Flutter (Dart)**.
 - **Aksi terlindungi**: Tambah Proyek (kartu dan Drawer) meminta login lebih dulu. Menekan Save juga memeriksa login lagi, dan bila server menjawab **401** sesi diakhiri lalu pengguna diminta login ulang. Kartu **Logout** dan opsi Logout di Drawer mencabut token di server, dan sesi lokal tetap berakhir walau server atau jaringan gagal
 - **Form proyek** (`ProjectFormScreen`) mengirim `POST /api/v1/projects/` dengan header `Authorization: Token ...`. Kolomnya: nama, peran, kategori (dropdown), deskripsi, teknologi, tautan live dan GitHub (URL opsional), tanggal mulai dan selesai (date picker dengan aturan urutan tanggal seperti di backend). Dialog sukses menampilkan data dari respons server
 
+### Integrasi sertifikasi (Assignment 9)
+
+Bagian portofolio kedua yang terhubung ke API Django adalah **Certifications** (`/api/v1/certifications/`). Daftar dan detailnya bisa dilihat publik, sedangkan menambah dan menghapus butuh token.
+
+- **Model `Certification`** (`lib/models/certification.dart`) dengan `@JsonSerializable(fieldRename: FieldRename.snake)` yang mengikuti `CertificationSerializer`. `id`, label kategori, dan data star bersifat read-only (`includeToJson: false`), dan `issued_at` dikirim sebagai `yyyy-MM-dd` karena `DateField` DRF menolak datetime lengkap
+- **`ApiClient`** bertambah `getCertifications` (GET publik), `createCertification` (POST + token), dan `deleteCertification` (DELETE + token). Pemanggilan GET daftar dan POST dipakai bersama oleh proyek dan sertifikasi
+- **Daftar** (`CertificationListScreen`) dan **detail** (`CertificationDetailScreen`, menampilkan seluruh field). Daftar memakai `AsyncListBody`, widget bersama dengan daftar proyek: `FutureBuilder` dengan Future di `initState`, `RefreshIndicator`, loading, galat + Retry, dan daftar kosong. Terhubung ke kartu **Lihat Sertifikasi** dan menu **View Certifications** di Drawer
+- **Form** (`CertificationFormScreen`) dilindungi login (kartu, Drawer, dan saat Save) dan mengirim `POST` dengan token. Setelah berhasil muncul dialog dari data server dengan pilihan **Tambah Lagi** atau **Lihat Daftar** (daftar memuat ulang dari server, jadi entri baru langsung tampil)
+- **Hapus** dari layar detail (`DELETE` dengan token), dengan dialog konfirmasi. Setelah berhasil daftar memuat ulang
+- **`runAuthenticated`** (`lib/widgets/authenticated_request.dart`) menyatukan alur "pastikan login, kirim dengan token, tangani 401 dan galat" yang dipakai form proyek, form sertifikasi, dan hapus
+- Penyimpanan sertifikasi di memori dari Tugas 8 (`CertificationStore`) dihapus karena data sekarang hidup di server
+
 ### Fitur dari tugas sebelumnya
 
-- **Form dan daftar sertifikasi** (`CertificationFormPage`, `CertificationListPage`): kolom mengikuti model `Certification` pada website Django, validasi (kosong atau spasi, tag HTML, panjang, URL), dialog ringkasan, daftar terurut dari tanggal terbit terbaru, hapus dengan geser, serta tombol Batalkan dan Reset. Datanya disimpan di memori lewat `CertificationStore` dan `CertificationScope`, jadi hilang saat aplikasi ditutup
-- **Logika dipisah dari tampilan**: model dan store di `lib/models/`, serta validator dan pemformat tanggal di `lib/utils/`, semuanya punya unit test
+- **Form sertifikasi** dari Tugas 8 tetap memakai kolom, validasi (kosong atau spasi, tag HTML, panjang, URL), dan date picker yang sama, hanya tujuannya yang berubah dari memori menjadi API
+- **Logika dipisah dari tampilan**: model di `lib/models/`, serta validator dan pemformat tanggal di `lib/utils/`, dengan unit test
 
 ## Tech Stack
 
@@ -48,8 +61,7 @@ lib/
 ├── models/
 │   ├── project.dart            # Project (@JsonSerializable)
 │   ├── project_category.dart   # ProjectCategory
-│   ├── certification.dart      # Certification, CertificationCategory
-│   └── certification_store.dart
+│   └── certification.dart      # Certification (@JsonSerializable), CertificationCategory
 ├── services/
 │   ├── api_client.dart         # ApiClient, ApiException
 │   └── auth_state.dart         # AuthState (token sesi)
@@ -59,17 +71,20 @@ lib/
 │   ├── project_list_screen.dart
 │   ├── project_detail_screen.dart
 │   ├── project_form_screen.dart
-│   ├── certification_form.dart
-│   └── certification_list.dart
+│   ├── certification_form_screen.dart
+│   ├── certification_list_screen.dart
+│   └── certification_detail_screen.dart
 ├── utils/
 │   ├── date_format.dart
 │   └── validators.dart
 └── widgets/
+    ├── async_list_body.dart    # loading, galat + Retry, kosong, dan daftar (FutureBuilder)
     ├── auth_guard.dart         # ensureLoggedIn()
+    ├── authenticated_request.dart  # runAuthenticated(): login, token, dan penanganan 401
     ├── date_picker_field.dart
+    ├── detail_section.dart
     ├── left_drawer.dart
     ├── project_card.dart       # ItemCard
-    ├── certification_scope.dart
     └── certification_summary_dialog.dart
 .github/workflows/main.yaml     # CI (format, analyze, test) dan CD (build APK)
 ```
@@ -87,7 +102,7 @@ lib/
    flutter pub get
    ```
 
-3. Hasilkan kode serialisasi JSON (`*.g.dart` tidak di-commit, jadi langkah ini wajib setelah clone dan setiap kali model `Project` diubah)
+3. Hasilkan kode serialisasi JSON (`*.g.dart` tidak di-commit, jadi langkah ini wajib setelah clone dan setiap kali model `Project` atau `Certification` diubah)
    ```bash
    dart run build_runner build --delete-conflicting-outputs
    ```
@@ -98,7 +113,7 @@ lib/
    flutter test
    ```
 
-5. Jalankan backend Django ([myPortofolio](https://github.com/LVNAx/myPortofolio)) di terminal lain, dengan `django-cors-headers` terpasang
+5. Jalankan backend Django di terminal lain. Repositori backend: [LVNAx/myPortofolio](https://github.com/LVNAx/myPortofolio) (branch `main` sudah memuat endpoint token dan CORS dari Tutorial 10, jadi `django-cors-headers` perlu terpasang lewat `pip install -r requirements.txt`)
    ```bash
    python manage.py migrate
    python manage.py runserver
@@ -112,7 +127,7 @@ lib/
    # Android emulator (bawaan http://10.0.2.2:8000, alamat PC host dari dalam emulator)
    flutter run
    ```
-   Untuk login dan menambah proyek, pakai akun **superuser** Django (hanya pemilik portofolio yang boleh membuat proyek). Daftar proyek bisa dilihat tanpa login.
+   Untuk login, menambah, dan menghapus data, pakai akun **superuser** Django (hanya pemilik portofolio yang boleh membuat dan menghapus). Daftar proyek dan sertifikasi bisa dilihat tanpa login.
 
 > Kalau dibuka di Chrome dengan jendela lebar, kartu menu terlihat besar karena grid 3 kolom berbentuk persegi. Kecilkan jendelanya atau pakai mode perangkat di DevTools (F12 lalu Ctrl+Shift+M) untuk tampilan ala HP.
 
@@ -121,7 +136,7 @@ lib/
 Workflow `.github/workflows/main.yaml` berjalan pada push ke `main` dan pada pull request:
 
 - **build (CI)** memakai `very_good_workflows`: menjalankan `build_runner`, memeriksa format (`dart format`), `flutter analyze`, dan `flutter test` beserta cakupan
-- **build_apk (CD)** hanya berjalan setelah `build` berhasil, membangun APK release, dan mengunggahnya sebagai artefak `app-release-apk` pada ringkasan eksekusi Actions. APK memakai `API_BASE_URL` bawaan (`http://10.0.2.2:8000`) kecuali ditambah `--dart-define=API_BASE_URL=<url-deploy>`
+- **build_apk (CD)** hanya berjalan setelah `build` berhasil, memakai Flutter yang dikunci ke versi 3.44.4 (yang membuat proyek ini, supaya versi Gradle dan AGP di `android/` selalu cocok), membangun APK release, dan mengunggahnya sebagai artefak `app-release-apk` pada ringkasan eksekusi Actions. APK memakai `API_BASE_URL` bawaan (`http://10.0.2.2:8000`) kecuali ditambah `--dart-define=API_BASE_URL=<url-deploy>`
 
 
 ### Tugas 7
@@ -239,3 +254,45 @@ Widget penggulir, yaitu `SingleChildScrollView`, penting ketika ruang layar terb
 Contoh nilai yang ditolak: nama sertifikasi berisi spasi saja (`"     "`) ditolak dengan pesan "Nama sertifikasi tidak boleh kosong!" karena `trim()`-nya kosong. Contoh lain, di kolom bukti sertifikasi, `coursera.org` ditolak karena ngga diawali `http://` atau `https://`.
 
 Memilih jenis input atau papan ketik saja belum cukup karena itu cuma mengubah **tampilan** papan ketik, bukan isi yang boleh masuk. `TextInputType.url` hanya menampilkan papan ketik yang ada tombol `/` dan `.com`, tapi pengguna tetap bisa mengetik `coursera.org`, menempel teks apa pun, atau mengosongkan kolom wajib. Date picker pun hanya membatasi tanggal, tapi kolom tanggal tetap harus divalidasi supaya ngga kosong. Jadi validasi tetap harus dilakukan di `validator`, sama seperti aturan di model dan form Django yang dipakai sebagai acuan.
+
+
+### Assignment 9
+
+## Progress Mingguan
+| Hari / Tanggal | Progress |
+|---|---|
+| Senin, 23 November | Mengerjakan Tugas 8 (form sertifikasi dengan validasi, masih disimpan di memori) |
+| Selasa, 24 November | Mengerjakan Tutorial 10: backend token + CORS di Django, `ApiClient`, login, guard, dan GitHub Actions |
+| Rabu, 25 November | Memperbaiki CI: `build_apk` gagal karena versi Gradle dan Android Gradle Plugin, lalu Flutter di job itu dikunci ke 3.44.4 |
+| Kamis, 26 November | Mengerjakan Assignment 9: sertifikasi dari API (model JSON, daftar, detail, form POST, dan hapus) |
+| Jumat, 27 November | - |
+| Sabtu, 28 November | - |
+| Minggu, 29 November | - |
+| Senin, 30 November | - |
+
+## AI Disclosure
+- **[Chat 1-Model: Claude Sonnet-5 High](https://claude.ai/share/1b3935b9-f6de-4605-8256-04eaab295759)** Digunakan untuk memahami dengan betul materi minggu ini, yaitu navigasi antar halaman, networking, serialisasi JSON, dan integrasi Flutter dengan Django, serta untuk memahami pertanyaan reflektif
+
+1. Mengapa kita menggunakan `@JsonSerializable(fieldRename: FieldRename.snake)` dan `@JsonKey(includeToJson: false)` alih-alih mengirim objek `Map<String, dynamic>` mentah langsung dari widget? Jelaskan satu bug yang dicegah atau dapat dicegah oleh pendekatan ini pada model bagianmu.
+
+Kalo kita kirim `Map<String, dynamic>` mentah dari widget, nama key-nya jadi **string yang ditulis manual** di banyak tempat. Salah ketik seperti `credentialUrl` padahal API-nya `credential_url` ngga ketahuan sama compiler, dan baru ketahuan setelah server membalas 400 atau, lebih parah, field-nya diam-diam diabaikan. Dengan `@JsonSerializable(fieldRename: FieldRename.snake)`, pemetaan camelCase ke snake_case dibuat otomatis oleh `build_runner`, jadi cukup satu tempat dan kalo propertinya salah ketik di Dart, compiler yang menolak. `@JsonKey(includeToJson: false)` dipakai untuk field milik server seperti `id`, `category_display`, dan `star_count`, supaya field yang **read-only** itu ngga ikut terkirim saat POST.
+
+Bug yang dicegah di model `Certification` saya adalah soal **tanggal**. Di Django, `issued_at` adalah `DateField` yang cuma menerima `yyyy-MM-dd`. Kalo `DateTime` langsung diubah dengan `toIso8601String()`, hasilnya `2026-10-05T00:00:00.000` dan server menjawab **400 "Date has wrong format"**, jadi POST akan selalu gagal. Di model saya, `issuedAt` dikonversi dengan `@JsonKey(toJson: formatIsoDate)`, sehingga bentuk tanggalnya dijamin sekali di satu tempat, dan ada unit test (`certification_model_test.dart`) yang mengecek kalo `toJson` menghasilkan `2026-10-05`.
+
+2. Mengapa `Future` yang diteruskan ke `FutureBuilder` harus diinisialisasi di dalam `initState()` alih-alih langsung di dalam `build()`, dan mengapa `ApiClient` sebaiknya melempar `ApiException` daripada mengembalikan `null` pada respons HTTP non-2xx?
+
+`build()` itu bisa dipanggil **berkali-kali**: tiap `setState`, saat Drawer dibuka atau ditutup, saat layar diputar, atau saat keyboard muncul. Kalo `future: apiClient.getCertifications()` ditulis di `build()`, setiap rebuild membuat `Future` baru, artinya **request HTTP baru** dan `FutureBuilder` kembali ke keadaan loading, jadi layar berkedip dan server dibebani request yang ngga perlu. `initState()` cuma dipanggil sekali per `State`, jadi request dikirim sekali, dan kalo mau memuat ulang kita menukar `_certificationsFuture` secara sengaja lewat `_reload()` di dalam `setState`.
+
+Soal `ApiException`: `null` cuma bilang "gagal" tanpa alasan, bahkan bisa tertukar dengan data kosong yang valid. UI ngga bisa membedakan **401** (token ditolak, harus login ulang), **403** (bukan pemilik), **400** (ada pesan validasi per field), **404**, **500**, atau ngga ada koneksi. Dengan exception, kode pemanggil dapat membaca `statusCode` dan memutuskan: di `runAuthenticated`, 401 berarti sesi diakhiri lalu login ulang, sedangkan status lain jadi SnackBar `Failed (403): ...`. `FutureBuilder` juga langsung dapat `snapshot.hasError` untuk menampilkan pesan dan tombol Retry.
+
+3. Bandingkan `SessionAuthentication` milik Django (dari Tutorial 04/07) dengan `TokenAuthentication` milik DRF (dari Tutorial 10). Mengapa `myportfolio_mobile` menggunakan `TokenAuthentication` sementara `SessionAuthentication` tetap diaktifkan pada backend Django?
+
+`SessionAuthentication` mengenali pengguna lewat **cookie `sessionid`** yang dikirim browser otomatis di setiap request. Karena cookie dikirim otomatis, POST dari halaman lain bisa menumpang sesi kita, makanya butuh **token CSRF**. Sedangkan `TokenAuthentication` memakai token dari `POST /api/v1/auth/token/` yang disimpan aplikasi dan dikirim **sendiri** di header `Authorization: Token <key>`. Ngga ada cookie yang terkirim otomatis, jadi ngga ada risiko CSRF, dan token bisa dicabut dari server (logout menghapus `Token`-nya).
+
+Aplikasi mobile ngga punya cookie jar maupun halaman Django yang menyuplai token CSRF, jadi token jauh lebih cocok. Tapi `SessionAuthentication` tetap diaktifkan karena **website Django di browser** dan halaman DRF masih memakai cookie. Di backend saya, daftarnya `[ApiSessionAuthentication, TokenAuthentication]`, sehingga satu endpoint yang sama bisa dipakai browser (sesi) dan Flutter (token). Satu catatan: view saya awalnya mengunci `SessionAuthentication` saja lewat `@authentication_classes`, jadi pengaturan global Tutorial 10 ngga berpengaruh dan harus diganti di semua view.
+
+4. Jelaskan peran job `build` (`very_good_workflows`) dan `build_apk` dalam pipeline `.github/workflows/main.yaml` milikmu (termasuk pemeriksaan apa saja yang dijalankan `very_good_workflows` di balik layar). Mengapa berkas `*.g.dart` dimasukkan ke `.gitignore` meskipun CI membutuhkannya untuk menganalisis dan membangun aplikasi?
+
+Job **`build`** memakai `very_good_workflows` (`flutter_package.yml`) sebagai **pemeriksa kualitas**. Di balik layar ia menyiapkan Flutter, menjalankan `pub get`, lalu perintah `setup` (`build_runner`) untuk membuat `*.g.dart`, memeriksa format dengan `dart format`, menjalankan `flutter analyze`, serta `flutter test` beserta cakupan dan pengecekan `min_coverage` (saya set 0). Kalo salah satunya gagal, job merah. Job **`build_apk`** berperan sebagai **pengiriman (CD)**: ia hanya jalan setelah `build` hijau (`needs: build`), menyiapkan Flutter yang versinya saya kunci ke 3.44.4, menjalankan `pub get` dan `build_runner`, membangun `flutter build apk --release`, lalu mengunggah hasilnya sebagai artefak `app-release-apk`.
+
+`*.g.dart` dimasukkan ke `.gitignore` karena itu **berkas turunan**: isinya sepenuhnya hasil generate dari model, jadi bisa dibuat ulang kapan saja. Kalo di-commit, setiap perubahan model menghasilkan diff besar yang ngga bermakna, rawan konflik saat merge, dan bisa **basi** kalo lupa di-generate ulang. CI ngga butuh berkas itu ada di repositori, karena langkah `build_runner` membuatnya lebih dulu sebelum `analyze`, `test`, dan `build`. Konsekuensinya, siapa pun yang clone repositori ini harus menjalankan `dart run build_runner build --delete-conflicting-outputs` dulu.

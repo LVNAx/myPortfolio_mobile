@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/widgets/detail_section.dart';
 import 'package:provider/provider.dart';
 
 /// Detail sebuah proyek. Gambar hanya ditampilkan bila server mengirim URL-nya.
@@ -15,20 +16,6 @@ class ProjectDetailScreen extends StatelessWidget {
 
   String get _period =>
       '${project.startedAt} - ${project.endedAt ?? 'Present'}';
-
-  Widget _section(BuildContext context, String title, Widget child) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          child,
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,12 +64,14 @@ class ProjectDetailScreen extends StatelessWidget {
               ),
               Text('${project.role} - $_category'),
               Text(_period),
-              _section(context, 'Description', Text(project.description)),
+              DetailSection(
+                title: 'Description',
+                child: Text(project.description),
+              ),
               if (project.highlightList.isNotEmpty)
-                _section(
-                  context,
-                  'Highlights',
-                  Column(
+                DetailSection(
+                  title: 'Highlights',
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (final highlight in project.highlightList)
@@ -90,10 +79,9 @@ class ProjectDetailScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-              _section(
-                context,
-                'Tech Stack',
-                Wrap(
+              DetailSection(
+                title: 'Tech Stack',
+                child: Wrap(
                   spacing: 8,
                   runSpacing: 4,
                   children: [
@@ -103,9 +91,15 @@ class ProjectDetailScreen extends StatelessWidget {
                 ),
               ),
               if (project.liveUrl.isNotEmpty)
-                _section(context, 'Live URL', SelectableText(project.liveUrl)),
+                DetailSection(
+                  title: 'Live URL',
+                  child: SelectableText(project.liveUrl),
+                ),
               if (project.githubUrl.isNotEmpty)
-                _section(context, 'GitHub', SelectableText(project.githubUrl)),
+                DetailSection(
+                  title: 'GitHub',
+                  child: SelectableText(project.githubUrl),
+                ),
             ],
           ),
         ),

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:myportofolio_mobile/screens/certification_form.dart';
-import 'package:myportofolio_mobile/screens/certification_list.dart';
+import 'package:myportofolio_mobile/screens/certification_form_screen.dart';
+import 'package:myportofolio_mobile/screens/certification_list_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form_screen.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
@@ -94,13 +94,14 @@ class MyHomePage extends StatelessWidget {
       "Lihat Sertifikasi",
       Icons.verified,
       Colors.purple,
-      page: (context) => const CertificationListPage(),
+      page: (context) => const CertificationListScreen(),
     ),
     ItemHomepage(
       "Tambah Sertifikasi",
       Icons.workspace_premium,
       Colors.orange,
-      page: (context) => const CertificationFormPage(),
+      page: (context) => const CertificationFormScreen(),
+      requiresLogin: true,
     ),
     ItemHomepage(
       "Logout",

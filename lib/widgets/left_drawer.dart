@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
-import 'package:myportofolio_mobile/screens/certification_form.dart';
-import 'package:myportofolio_mobile/screens/certification_list.dart';
+import 'package:myportofolio_mobile/screens/certification_form_screen.dart';
+import 'package:myportofolio_mobile/screens/certification_list_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form_screen.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
@@ -97,11 +97,14 @@ class LeftDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.workspace_premium_outlined),
             title: const Text('Add Certification'),
-            onTap: () {
+            // Menambah sertifikasi butuh login; layar login muncul bila perlu.
+            onTap: () async {
+              if (!await ensureLoggedIn(context)) return;
+              if (!context.mounted) return;
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const CertificationFormPage(),
+                  builder: (context) => const CertificationFormScreen(),
                 ),
               );
             },
@@ -113,7 +116,7 @@ class LeftDrawer extends StatelessWidget {
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const CertificationListPage(),
+                  builder: (context) => const CertificationListScreen(),
                 ),
               );
             },
