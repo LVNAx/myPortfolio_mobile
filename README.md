@@ -272,9 +272,6 @@ Memilih jenis input atau papan ketik saja belum cukup karena itu cuma mengubah *
 
 ## AI Disclosure
 - **[Chat 1-Model: Claude Sonnet-5 High](https://claude.ai/share/1b3935b9-f6de-4605-8256-04eaab295759)** Digunakan untuk memahami dengan betul materi minggu ini, yaitu navigasi antar halaman, networking, serialisasi JSON, dan integrasi Flutter dengan Django, serta untuk memahami pertanyaan reflektif
-- **Claude Code (model Claude Sonnet 5.5)** saya pakai untuk mengerjakan Tutorial 10 dan Assignment 9: kode integrasi API (model `Certification`, `ApiClient`, layar daftar, detail, form, dan hapus), perbaikan CI, dan draf README ini. File soal saya berikan langsung, dan pengerjaannya saya minta dipecah per commit supaya bisa saya baca dan pahami satu per satu.
-- Satu hal yang saya koreksi sendiri: awalnya AI menulis puluhan test untuk setiap cabang dan status error. Menurut saya itu berlebihan dan justru terlihat seperti "AI to the max", jadi saya minta diringkas menjadi test yang benar-benar melindungi fitur (pemetaan model, format tanggal, header token, alur login lalu POST, dan penanganan 401).
-- Keterbatasan AI yang ketemu: AI ngga bisa menjalankan build Android di komputer saya (SDK Android ngga terpasang), jadi kegagalan `build_apk` baru ketahuan setelah jalan di GitHub. Perbaikan pertamanya (menaikkan Gradle) juga ternyata belum cukup karena syarat versi berikutnya muncul, dan baru beres setelah versi Flutter di job itu dikunci. Jadi hasil dari AI tetap harus saya cek sendiri di lingkungan aslinya.
 
 1. Mengapa kita menggunakan `@JsonSerializable(fieldRename: FieldRename.snake)` dan `@JsonKey(includeToJson: false)` alih-alih mengirim objek `Map<String, dynamic>` mentah langsung dari widget? Jelaskan satu bug yang dicegah atau dapat dicegah oleh pendekatan ini pada model bagianmu.
 
